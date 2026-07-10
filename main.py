@@ -1,14 +1,17 @@
 import os
+import re
 from werkzeug.utils import secure_filename
 from flask import Flask, request, render_template
 from PyPDF2 import PdfReader
 import docx2txt
-from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.feature_extraction.text import TfidfVectorizer, ENGLISH_STOP_WORDS
 from sklearn.metrics.pairwise import cosine_similarity
+from sentence_transformers import SentenceTransformer, util
 from llm_feedback import generate_feedback
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = 'uploads/'
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
+semantic_model = SentenceTransformer('all-MiniLM-L6-v2')
 def extract_pdf(file_path):
     text=""
     with open(file_path, 'rb') as file:
@@ -33,6 +36,10 @@ def extract_text(file_path):
         return extract_txt(file_path)
     else:
         return ""
+def tokenize(text):
+    words = re.findall(r'\b[a-zA-Z][a-zA-Z0-9\+\#\.]*\b', text.lower())
+    return set(w for w in words if w not in ENGLISH_STOP_WORDS and len(w) > 1)
+
 @app.route('/')
 def matchresume():
     return render_template('matchresume.html')
@@ -54,10 +61,7 @@ def matcher():
 
             resume_file.save(filepath)
 
-
             resume_text = extract_text(filepath)
-
-
 
             resumes.append(resume_text)
             filenames.append(resume_file.filename)
@@ -86,14 +90,17 @@ def matcher():
 
         results = []
 
+        jd_embedding = semantic_model.encode(job_description, convert_to_tensor=True)
+        blended_scores = []
+
         for i, score in enumerate(similarities):
-
-            jd_words = set(job_description.lower().split())
-            resume_words = set(resumes[i].lower().split())
-
-            matched_keywords = list(jd_words & resume_words)[:10]
-            missing_keywords = list(jd_words - resume_words)[:10]
-
+            jd_words = tokenize(job_description)
+            resume_words = tokenize(resumes[i])
+            matched_keywords = sorted(jd_words & resume_words)[:10]
+            missing_keywords = sorted(jd_words - resume_words)[:10]
+            resume_embedding = semantic_model.encode(resumes[i], convert_to_tensor=True)
+            semantic_score = util.cos_sim(jd_embedding, resume_embedding).item()
+            score = (0.4 * score) + (0.6 * semantic_score)
             feedback = generate_feedback(
                 resume_text=resumes[i],
                 job_description=job_description,
@@ -101,24 +108,22 @@ def matcher():
                 matched_keywords=matched_keywords,
                 missing_keywords=missing_keywords
             )
-
             feedbacks.append(feedback)
             results.append({
                 "filename": filenames[i],
                 "score": round(score * 100, 2)
             })
+            blended_scores.append(score)
 
         results.sort(
             key=lambda x: x["score"],
             reverse=True
         )
 
-
-
-        top_n = min(3, len(similarities))
-        top_indices = similarities.argsort()[-top_n:][::-1]
-        top_resumes=[filenames[i] for i in top_indices]
-        similarity_score=[round(similarities[i]*100,2) for i in top_indices]
+        top_n = min(3, len(blended_scores))
+        top_indices = sorted(range(len(blended_scores)), key=lambda i: blended_scores[i], reverse=True)[:top_n]
+        top_resumes = [filenames[i] for i in top_indices]
+        similarity_score = [round(blended_scores[i] * 100, 2) for i in top_indices]
 
         return render_template(
             'matchresume.html',
