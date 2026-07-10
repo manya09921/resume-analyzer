@@ -67,7 +67,7 @@ Job description text (truncated):
 """
 
 
-def _truncate(text: str, max_chars: int = 3000) -> str:
+def _truncate(text: str, max_chars: int = 8000) -> str:
     """Keep prompts small to control token usage/cost and latency."""
     text = text or ""
     return text[:max_chars]
@@ -108,7 +108,7 @@ def generate_feedback(
     retries: int = 2,
 ) -> dict:
     """
-    Calls Gemini to generate qualitative feedback layered on top of the
+    Calls Groq to generate qualitative feedback layered on top of the
     existing TF-IDF score. Returns a dict with summary/strengths/gaps/suggestions.
 
     Never raises -- on any failure it returns the deterministic fallback
@@ -144,7 +144,7 @@ def generate_feedback(
             return parsed
         except Exception as e:
             last_error = e
-            logger.warning("Gemini feedback attempt %d failed: %s", attempt + 1, e)
+            logger.warning("Groq feedback attempt %d failed: %s", attempt + 1, e)
             time.sleep(1)
 
     logger.error("All Gemini feedback attempts failed: %s", last_error)

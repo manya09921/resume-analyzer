@@ -98,8 +98,12 @@ def matcher():
             resume_words = tokenize(resumes[i])
             matched_keywords = sorted(jd_words & resume_words)[:10]
             missing_keywords = sorted(jd_words - resume_words)[:10]
-            resume_embedding = semantic_model.encode(resumes[i], convert_to_tensor=True)
-            semantic_score = util.cos_sim(jd_embedding, resume_embedding).item()
+            chunks = [resumes[i][j:j + 800] for j in range(0, len(resumes[i]), 800)]
+            if not chunks:
+                chunks = [resumes[i]]
+            chunk_embeddings = semantic_model.encode(chunks, convert_to_tensor=True)
+            chunk_scores = util.cos_sim(jd_embedding, chunk_embeddings)[0]
+            semantic_score = chunk_scores.max().item()
             score = (0.4 * score) + (0.6 * semantic_score)
             feedback = generate_feedback(
                 resume_text=resumes[i],
