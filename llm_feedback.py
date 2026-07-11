@@ -147,5 +147,5 @@ def generate_feedback(
             logger.warning("Groq feedback attempt %d failed: %s", attempt + 1, e)
             time.sleep(1)
 
-    logger.error("All Gemini feedback attempts failed: %s", last_error)
+    logger.error("All Groq feedback attempts failed: %s", last_error)
     return _fallback_feedback(match_score, matched_keywords, missing_keywords)
