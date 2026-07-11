@@ -153,6 +153,15 @@ def matcher():
             })
             blended_scores.append(score)
 
+        min_score = min(blended_scores)
+        max_score = max(blended_scores)
+        if max_score > min_score:
+            blended_scores = [(s - min_score) / (max_score - min_score) for s in blended_scores]
+        else:
+            blended_scores = [1.0 for _ in blended_scores]
+
+        for idx, r in enumerate(results):
+            r["score"] = round(blended_scores[idx] * 100, 2)
         results.sort(
             key=lambda x: x["score"],
             reverse=True
