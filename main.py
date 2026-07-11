@@ -6,12 +6,44 @@ from PyPDF2 import PdfReader
 import docx2txt
 from sklearn.feature_extraction.text import TfidfVectorizer, ENGLISH_STOP_WORDS
 from sklearn.metrics.pairwise import cosine_similarity
-from sentence_transformers import SentenceTransformer, util
 from llm_feedback import generate_feedback
+import requests
+import numpy as np
+import time
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = 'uploads/'
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
-semantic_model = SentenceTransformer('all-MiniLM-L6-v2')
+
+HF_API_TOKEN = os.environ.get("HF_API_TOKEN")
+HF_EMBEDDING_URL = "https://router.huggingface.co/hf-inference/models/sentence-transformers/all-MiniLM-L6-v2/pipeline/feature-extraction"
+
+def get_embeddings(texts, retries=3):
+    headers = {"Authorization": f"Bearer {HF_API_TOKEN}"}
+    for attempt in range(retries):
+        try:
+            response = requests.post(
+                HF_EMBEDDING_URL,
+                headers=headers,
+                json={"inputs": texts, "options": {"wait_for_model": True}},
+                timeout=30
+            )
+            response.raise_for_status()
+            data = response.json()
+            embeddings = []
+            for item in data:
+                arr = np.array(item)
+                if arr.ndim == 2:
+                    arr = arr.mean(axis=0)
+                embeddings.append(arr)
+            return embeddings
+        except Exception as e:
+            print(f"HF embedding attempt {attempt+1} failed: {e}")
+            time.sleep(2)
+    return [np.zeros(384) for _ in texts]
+
+def cosine_sim(a, b):
+    return float(np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b)))
+
 def extract_pdf(file_path):
     text=""
     with open(file_path, 'rb') as file:
@@ -90,7 +122,7 @@ def matcher():
 
         results = []
 
-        jd_embedding = semantic_model.encode(job_description, convert_to_tensor=True)
+        jd_embedding = get_embeddings([job_description])[0]
         blended_scores = []
 
         for i, score in enumerate(similarities):
@@ -101,10 +133,11 @@ def matcher():
             chunks = [resumes[i][j:j + 800] for j in range(0, len(resumes[i]), 800)]
             if not chunks:
                 chunks = [resumes[i]]
-            chunk_embeddings = semantic_model.encode(chunks, convert_to_tensor=True)
-            chunk_scores = util.cos_sim(jd_embedding, chunk_embeddings)[0]
+            chunk_embeddings = get_embeddings(chunks)
+            chunk_scores = [cosine_sim(jd_embedding, ce) for ce in chunk_embeddings]
+            chunk_scores.sort(reverse=True)
             top_k = min(3, len(chunk_scores))
-            semantic_score = chunk_scores.topk(top_k).values.mean().item()
+            semantic_score = sum(chunk_scores[:top_k]) / top_k
             score = (0.4 * score) + (0.6 * semantic_score)
             feedback = generate_feedback(
                 resume_text=resumes[i],
