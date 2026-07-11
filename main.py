@@ -103,7 +103,8 @@ def matcher():
                 chunks = [resumes[i]]
             chunk_embeddings = semantic_model.encode(chunks, convert_to_tensor=True)
             chunk_scores = util.cos_sim(jd_embedding, chunk_embeddings)[0]
-            semantic_score = chunk_scores.max().item()
+            top_k = min(3, len(chunk_scores))
+            semantic_score = chunk_scores.topk(top_k).values.mean().item()
             score = (0.4 * score) + (0.6 * semantic_score)
             feedback = generate_feedback(
                 resume_text=resumes[i],
