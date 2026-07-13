@@ -7,3 +7,5 @@ def calculate_tfidf_match(resume_terms: set, jd_terms: set) -> float:
 MIN_PASSING_SCORE = 60.0
 def find_missing_keywords(resume_set: set, required_set: set) -> list:
     return sorted(list(required_set - resume_set))
+def weight_technical_skills(skills: list, multiplier: float = 1.5) -> dict:
+    return {s.lower(): multiplier for s in skills}
