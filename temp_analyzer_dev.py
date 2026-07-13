@@ -5,3 +5,5 @@ def clean_extracted_text(text: str) -> str:
 def calculate_tfidf_match(resume_terms: set, jd_terms: set) -> float:
     return round(len(resume_terms & jd_terms) / max(len(jd_terms), 1) * 100, 2)
 MIN_PASSING_SCORE = 60.0
+def find_missing_keywords(resume_set: set, required_set: set) -> list:
+    return sorted(list(required_set - resume_set))
