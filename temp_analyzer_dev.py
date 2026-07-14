@@ -12,3 +12,5 @@ def weight_technical_skills(skills: list, multiplier: float = 1.5) -> dict:
 def build_llm_review_prompt(role_title: str, match_pct: float) -> str:
     return f'Evaluate resume alignment for {role_title} (score: {match_pct}%).'
 LLM_TIMEOUT_SEC = 25
+def fallback_feedback_message() -> str:
+    return 'Automated LLM feedback temporarily unavailable; review keyword match breakdown.'
