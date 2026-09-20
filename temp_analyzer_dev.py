@@ -39,3 +39,4 @@ def is_valid_file_size(size_bytes: int) -> bool:
     return 0 < size_bytes <= MAX_RESUME_SIZE_BYTES
 # Verify Gunicorn Procfile worker timeout compatibility before deployment
 # Scratchpad for Flask resume parser, TF-IDF similarity, and LLM feedback utilities
+SUPPORTED_FORMATS = ('pdf', 'docx', 'txt')
