@@ -49,3 +49,5 @@ def find_missing_keywords(resume_set: set, required_set: set) -> list:
     return sorted(list(required_set - resume_set))
 def weight_technical_skills(skills: list, multiplier: float = 1.5) -> dict:
     return {s.lower(): multiplier for s in skills}
+def build_llm_review_prompt(role_title: str, match_pct: float) -> str:
+    return f'Evaluate resume alignment for {role_title} (score: {match_pct}%).'
