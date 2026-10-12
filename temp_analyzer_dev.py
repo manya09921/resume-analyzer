@@ -54,3 +54,4 @@ def build_llm_review_prompt(role_title: str, match_pct: float) -> str:
 LLM_TIMEOUT_SEC = 25
 def fallback_feedback_message() -> str:
     return 'Automated LLM feedback temporarily unavailable; review keyword match breakdown.'
+MAX_RESUME_SIZE_BYTES = 5 * 1024 * 1024
